@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Realtime Chat Test</title>
+</head>
+<body>
+    <h1>Realtime Chat Test</h1>
+
+    <div>
+        <input type="text" id="name" placeholder="Name">
+        <input type="email" id="email" placeholder="Email">
+        <input type="password" id="password" placeholder="Password">
+        <button id="registerBtn">Register</button>
+        <button id="loginBtn">Login</button>
+    </div>
+
+    <div id="chatDiv" style="display:none;">
+        <input type="text" id="message" placeholder="Type a message">
+        <button id="sendBtn">Send</button>
+        <ul id="messages"></ul>
+    </div>
+
+    <script src="https://cdn.socket.io/4.7.2/socket.io.min.js"></script>
+    <script>
+        let token = null;
+        let socket = null;
+
+        const registerBtn = document.getElementById('registerBtn');
+        const loginBtn = document.getElementById('loginBtn');
+        const sendBtn = document.getElementById('sendBtn');
+
+        registerBtn.addEventListener('click', async () => {
+            const name = document.getElementById('name').value;
+            const email = document.getElementById('email').value;
+            const password = document.getElementById('password').value;
+
+            const res = await fetch('http://localhost:5000/api/auth/register', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ name, email, password })
+            });
+            const data = await res.json();
+            if (data.token) {
+                token = data.token;
+                initSocket();
+            } else {
+                alert(data.msg || 'Registration failed');
+            }
+        });
+
+        loginBtn.addEventListener('click', async () => {
+            const email = document.getElementById('email').value;
+            const password = document.getElementById('password').value;
+
+            const res = await fetch('http://localhost:5000/api/auth/login', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ email, password })
+            });
+            const data = await res.json();
+            if (data.token) {
+                token = data.token;
+                initSocket();
+            } else {
+                alert(data.msg || 'Login failed');
+            }
+        });
+
+        function initSocket() {
+            document.getElementById('chatDiv').style.display = 'block';
+
+            socket = io('http://localhost:5000', { auth: { token } });
+
+            socket.on('connect', () => {
+                console.log('Connected to Socket.io as userId:', socket.id);
+            });
+
+            socket.on('chatMessage', (data) => {
+                const li = document.createElement('li');
+                li.textContent = `${data.userId}: ${data.message}`;
+                document.getElementById('messages').appendChild(li);
+            });
+        }
+
+        sendBtn.addEventListener('click', () => {
+            const msg = document.getElementById('message').value;
+            if (msg && socket) {
+                socket.emit('chatMessage', msg);
+                document.getElementById('message').value = '';
+            }
+        });
+    </script>
+</body>
+</html>
